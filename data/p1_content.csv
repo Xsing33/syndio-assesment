@@ -1,0 +1,62 @@
+content_id,title,type,publish_date,campaign
+CNT-1000,Blog #1,blog,2025-05-02,Evergreen
+CNT-1001,Webinar #2,webinar,2025-05-22,Compliance-2026
+CNT-1002,Case Study #3,case_study,2026-02-24,Brand
+CNT-1003,Ebook #4,ebook,2025-04-07,Q1-Launch
+CNT-1004,Product Page #5,product_page,2026-02-20,Brand
+CNT-1005,Pricing Page #6,pricing_page,2026-01-04,Partner
+CNT-1006,Roi Calculator #7,roi_calculator,2025-12-21,Evergreen
+CNT-1007,Comparison Guide #8,comparison_guide,2025-10-10,Compliance-2026
+CNT-1008,Podcast #9,podcast,2025-12-21,
+CNT-1009,Template #10,template,2026-01-22,Q1-Launch
+CNT-1010,Blog #11,blog,2025-08-17,Partner
+CNT-1011,Webinar #12,webinar,2026-05-29,Brand
+CNT-1012,Case Study #13,case_study,2025-08-05,Compliance-2026
+CNT-1013,Ebook #14,ebook,2025-05-18,Compliance-2026
+CNT-1014,Product Page #15,product_page,2026-02-28,Partner
+CNT-1015,Pricing Page #16,pricing_page,2025-08-16,Brand
+CNT-1016,Roi Calculator #17,roi_calculator,2026-02-11,Compliance-2026
+CNT-1017,Comparison Guide #18,comparison_guide,2025-12-02,Partner
+CNT-1018,Podcast #19,podcast,2025-03-18,Partner
+CNT-1019,Template #20,template,2026-01-23,Evergreen
+CNT-1020,Blog #21,blog,2026-03-15,Partner
+CNT-1021,Webinar #22,webinar,2025-11-16,Brand
+CNT-1022,Case Study #23,case_study,2026-05-10,Partner
+CNT-1023,Ebook #24,ebook,2026-04-29,Partner
+CNT-1024,Product Page #25,product_page,2025-07-27,Q1-Launch
+CNT-1025,Pricing Page #26,pricing_page,2025-06-11,Brand
+CNT-1026,Roi Calculator #27,roi_calculator,2025-08-03,Brand
+CNT-1027,Comparison Guide #28,comparison_guide,2025-06-14,Evergreen
+CNT-1028,Podcast #29,podcast,2026-05-08,
+CNT-1029,Template #30,template,2025-09-08,Q1-Launch
+CNT-1030,Blog #31,blog,2026-03-17,
+CNT-1031,Webinar #32,webinar,2026-02-12,Q1-Launch
+CNT-1032,Case Study #33,case_study,2026-02-14,Partner
+CNT-1033,Ebook #34,ebook,2025-01-16,
+CNT-1034,Product Page #35,product_page,2026-06-08,Evergreen
+CNT-1035,Pricing Page #36,pricing_page,2025-03-17,Compliance-2026
+CNT-1036,Roi Calculator #37,roi_calculator,2025-05-16,Compliance-2026
+CNT-1037,Comparison Guide #38,comparison_guide,2025-06-23,Q1-Launch
+CNT-1038,Podcast #39,podcast,2025-10-18,
+CNT-1039,Template #40,template,2025-10-13,Brand
+CNT-1040,Blog #41,blog,2025-04-19,Partner
+CNT-1041,Webinar #42,webinar,2025-04-13,Brand
+CNT-1042,Case Study #43,case_study,2025-09-21,Partner
+CNT-1043,Ebook #44,ebook,2026-04-23,
+CNT-1044,Product Page #45,product_page,2025-03-30,Compliance-2026
+CNT-1045,Pricing Page #46,pricing_page,2025-03-28,Partner
+CNT-1046,Roi Calculator #47,roi_calculator,2025-01-16,Partner
+CNT-1047,Comparison Guide #48,comparison_guide,2026-06-28,Partner
+CNT-1048,Podcast #49,podcast,2025-03-29,Brand
+CNT-1049,Template #50,template,2025-10-06,Brand
+CNT-1050,Blog #51,blog,2025-02-24,Q1-Launch
+CNT-1051,Webinar #52,webinar,2026-06-04,Q1-Launch
+CNT-1052,Case Study #53,case_study,2025-04-28,Partner
+CNT-1053,Ebook #54,ebook,2025-07-14,Compliance-2026
+CNT-1054,Product Page #55,product_page,2026-01-01,Compliance-2026
+CNT-1055,Pricing Page #56,pricing_page,2026-05-25,Q1-Launch
+CNT-1056,Roi Calculator #57,roi_calculator,2025-08-15,Q1-Launch
+CNT-1057,Comparison Guide #58,comparison_guide,2026-04-05,Partner
+CNT-1058,Podcast #59,podcast,2025-11-25,
+CNT-1059,Template #60,template,2026-05-23,Compliance-2026
+CNT-1007,Webinar #8 (replay),webinar,2025-09-10,Evergreen
