@@ -4,6 +4,7 @@ import pandas as pd
 import altair as alt
 from datetime import date, timedelta
 from score import load_data, score
+from ui_helpers import build_options
 
 st.set_page_config(page_title="Renewal Risk Radar", layout="wide")
 
@@ -46,8 +47,8 @@ if selected_csms:
 if selected_tiers:
     result = result[result["tier"].isin(selected_tiers)]
 
-# ── Header metrics (book-wide, unfiltered) ──────────────────────────────────
-all_result = score(customers, usage, tickets, as_of, include_churned=show_churned)
+# ── Header metrics (book-wide, unfiltered, never includes churned) ──────────
+all_result = score(customers, usage, tickets, as_of, include_churned=False)
 high_arr = all_result[all_result["tier"] == "High"]["arr_usd"].sum()
 high_n = len(all_result[all_result["tier"] == "High"])
 dormant_arr = all_result[all_result["tier"] == "Dormant (verify status)"]["arr_usd"].sum()
@@ -72,19 +73,6 @@ st.dataframe(display, hide_index=True, use_container_width=True, height=500,
 
 # ── Account detail ──────────────────────────────────────────────────────────
 st.subheader("Account detail")
-
-def build_options(scored, churned):
-    """Return (id, label) list keyed on account_id, ordered by tier then priority."""
-    options = []
-    for _, row in scored.iterrows():
-        if row.get("tier") == "Insufficient data":
-            continue
-        if row.get("account_name") == "":
-            continue
-        prefix = "⚫ " if row["account_id"] in churned else ""
-        label = f"{prefix}{row['account_name']} ({row['account_id']})"
-        options.append((row["account_id"], label))
-    return options
 
 options = build_options(result, churned_ids)
 if options:

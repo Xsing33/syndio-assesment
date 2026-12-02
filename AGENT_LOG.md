@@ -41,19 +41,19 @@
 ### Cohort counts churned accounts (score.py)
 **What the agent did:** `compute_cohort_size()` received `active_ids` which included churned accounts when `include_churned=True`. ACC-378 went High→Watch at 2026-06-15 because churned accounts were inflating its cohort.
 **Why it was wrong:** Churned accounts should not affect the tier of still-active accounts. The "Show churned" toggle should be display-only.
-**How it was caught:** Spec review — "the tiers of active accounts are identical with include_churned=False and True."
+**How it was caught:** Second-pass review in a separate Claude session, then spec'd as fixes. — "the tiers of active accounts are identical with include_churned=False and True."
 **Fix:** Created `nonchurned_ids` from `customers[customers["status"] != "churned"]` and pass that to `compute_cohort_size`. Commit c1f112c.
 
 ### Backtest skipped first scoreable week (backtest.py)
 **What the agent did:** `start_idx = BASELINE_WEEKS + 2` (= 10) started at weeks[10] = 2026-03-16.
 **Why it was wrong:** Accounts are first scoreable at weeks[9] = 2026-03-09 (10 observed weeks). ACC-301, 323, and 345 should be flagged at 2026-03-09, giving them 5 weeks lead time instead of 4.
-**How it was caught:** Spec review — expected 8/8 pass rate, code produced 7/8.
+**How it was caught:** Second-pass review in a separate Claude session, then spec'd as fixes. — expected 8/8 pass rate, code produced 7/8.
 **Fix:** `start_idx = MIN_OBSERVED_WEEKS - 1` (= 9). Result: 8/8 flagged ≥4 weeks before renewal. Commit c1f112c.
 
 ### Backtest labeled real decliners as "false alarms" (backtest.py)
 **What the agent did:** Printed "False alarms: 13 accounts" for every non-churned account that ever hit High.
 **Why it was wrong:** All 13 had real, sustained declines and were still ≥30% down at 2026-10-05. They're correct flags, not false alarms.
-**How it was caught:** Spec review — expected 0 wrongly flagged accounts.
+**How it was caught:** Second-pass review in a separate Claude session, then spec'd as fixes. — expected 0 wrongly flagged accounts.
 **Fix:** Split into "real decline" (≥30% drop at 2026-10-05) and "wrongly flagged" (recovered). Result: 13 real decline, 0 wrongly flagged. Added First Watch column and ACC-363 note. Commit c1f112c.
 
 ## ACC-345: shortest lead time
@@ -63,3 +63,13 @@
 ## Duplicate account names
 
 **Finding:** 16 account names map to 2 account IDs each (e.g., Quarry Logistics = ACC-300 and ACC-360). The spec says join on account_id only. Verified: joining on name would merge unrelated accounts with different usage patterns and renewal dates.
+
+---
+
+## Review round 2 fixes
+
+### Test duplicated function instead of importing it
+**What the agent did:** `tests/test_app_helpers.py` defined its own `build_account_options()` while `app.py` had an inline `build_options()`. They had already diverged — the app version skipped blank-names (Insufficient data accounts) but the test copy did not.
+**Why it was wrong:** The test couldn't catch a regression in `build_options` because it tested a different function. The test's "72 unique options" assertion passed because it never excluded blank-names.
+**How it was caught:** Second-pass review in a separate Claude session, then spec'd as fixes. Asked to move the function to a shared module.
+**Fix:** Extracted `build_options()` into `ui_helpers.py`; both `app.py` and `tests/test_app_helpers.py` import it. Added a `test_skips_blank_names` test. Commit [pending].

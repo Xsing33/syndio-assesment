@@ -14,7 +14,7 @@ Four CSMs, each managing 16–23 accounts. They learn an account is at risk when
 
 ## What it costs
 
-In 10 months, 8 accounts churned: **$845k ARR, 8.1% of the book.** Every one showed the same pattern in usage data before leaving — active users fell 75–85%, visible **4–9 weeks before the renewal date**. The warning was in the data and nobody saw it.
+In 10 months, 8 accounts churned: **$845k ARR, 8.1% of the book.** Every one showed the same pattern in usage data before leaving — active users fell 75–85%, visible **5–9 weeks before the renewal date** (median 7.5 weeks). The warning was in the data and nobody saw it.
 
 As of the last data week (Oct 5, 2026), the app flags:
 - **5 High accounts, $980k ARR.** Three of them (ACC-316 Kestrel Mobility, ACC-341 Falcon Media, ACC-372 Glacier Analytics, **$820k**) renew within ~40 days. These are savable.
@@ -22,7 +22,7 @@ As of the last data week (Oct 5, 2026), the app flags:
 
 ## Hypothesis
 
-A sustained drop in active users (≥30% vs. the account's own 8-week baseline), lasting multiple weeks, plus open data-export tickets, predicts churn early enough for a CSM to act. Support ticket volume does *not* predict churn — the accounts with the most tickets (ACC-317: 17 tickets, ACC-373: 17 tickets) are among the healthiest.
+A sustained drop in active users (≥30% vs. the account's own 8-week baseline), lasting multiple weeks, plus open data-export tickets, predicts churn early enough for a CSM to act. Support ticket volume does *not* predict churn — the accounts with the most tickets (ACC-351: 17 tickets, ACC-373: 16 tickets) are among the healthiest.
 
 ## What this builds
 
@@ -55,14 +55,14 @@ During the build, several things were built then removed to keep the tool simple
 pip install -r requirements.txt
 streamlit run app.py
 python backtest.py          # replays score() week by week, prints lead-time table
-pytest tests/               # 14 tests
+pytest tests/               # 15 tests
 ```
 
 ## How it was validated
 
-**Backtest.** `score()` is replayed for every week from 2026-03-09 to 2026-10-05. Results: **8/8** churned accounts flagged Watch or High ≥4 weeks before renewal (median ~6 weeks), 0 summer-dip accounts reached High tier, 0 non-churned accounts wrongly flagged (all 13 that hit High still had ≥30% decline at 2026-10-05 — they're correct flags). CSM workload maxes at 6 High accounts per week.
+**Backtest.** `score()` is replayed for every week from 2026-03-09 to 2026-10-05. Results: **8/8** churned accounts flagged Watch or High ≥4 weeks before renewal (range 5–9 weeks, median 7.5), 0 summer-dip accounts reached High tier, 0 non-churned accounts wrongly flagged (all 13 that hit High still had ≥30% decline at 2026-10-05 — they're correct flags). CSM workload maxes at 6 High accounts per week.
 
-**Tests.** 14 tests assert expected tiers for specific accounts at two as-of dates (2026-10-05 and 2026-07-06), verifying: High accounts (ACC-341, 316, 372), Dormant accounts (7 specific IDs), healthy high-ticket accounts (ACC-317, 351, 361, 373, 376), summer-dip recovery (ACC-325, 346, 360 as Healthy), ACC-363 + summer-dip cohort in Watch tier, plus the account picker returning 72 unique options and not dropping duplicate names.
+**Tests.** 15 tests assert expected tiers for specific accounts at two as-of dates (2026-10-05 and 2026-07-06), verifying: High accounts (ACC-341, 316, 372), Dormant accounts (7 specific IDs), healthy high-ticket accounts (ACC-317, 351, 361, 373, 376), summer-dip recovery (ACC-325, 346, 360 as Healthy), ACC-363 + summer-dip cohort in Watch tier, plus ui_helpers tests (72 unique picker options, no blank-names, no duplicate droppped). Synthetic fixture tests cover insufficient data, open vs. closed data-export tickets.
 
 ### Data validation
 
@@ -72,7 +72,7 @@ Every dataset has quirks. Here's what was found and how each was handled:
 - **48 of 72 active accounts have renewal dates already in the past.** Each is rolled forward 12 months at a time until ≥ as_of. The reason string includes "renewal date was stale, assumed +12 mo" when this happens.
 - **Missing usage weeks ≠ zero usage.** Gaps in weekly data are left as gaps (NaN), shown as line breaks in the chart, never filled with 0.
 - **ARR doesn't match usage patterns (correlation ~0.1).** Each account is compared to its own first 8 weeks as a baseline, not to a fixed threshold. A $350k account and an $80k account use the same 30% drop rule — what matters is the change, not the absolute.
-- **Ticket count is inversely related to risk.** The accounts with the most tickets (ACC-317: 17, ACC-373: 17) have flat usage and are Healthy. Only open data-export tickets are scored; P1/P2 counts are shown but don't affect the tier.
+- **Ticket count is inversely related to risk.** The accounts with the most tickets (ACC-351: 17, ACC-373: 16, ACC-317: 14) have flat usage and are Healthy. Only open data-export tickets are scored; P1/P2 counts are shown but don't affect the tier.
 - **Summer dip.** 15 accounts drop 60–70% on 2026-06-01 and recover on 2026-09-07. Without the cohort rule, they'd all be High all summer. With it, they're Watch — seasonal, not individual risk.
 - **Data ends 2026-10-05.** Everything is "as of" a date, no projections. The slider ranges from 2026-01-05 to 2026-10-05.
 
@@ -80,7 +80,7 @@ Every dataset has quirks. Here's what was found and how each was handled:
 
 This is the real value of the assignment — showing where the agent produced plausible-looking but wrong output.
 
-1. **Duplicate-name picker.** The agent built `name_to_id = dict(zip(names, ids))` which silently collapsed 72 accounts into 60 options. Selecting "Kestrel Mobility" always opened ACC-376, and ACC-316 ($350k, High) was unreachable. The agent's own test (counting 72 options) passed because it counted before the dict zip. Fixed by keying the picker on `account_id` with labels `"Name (ID)"`.
+1. **Duplicate-name picker.** The agent built `name_to_id = dict(zip(names, ids))` which silently collapsed 72 accounts into 60 options. Selecting "Kestrel Mobility" always opened ACC-376, and ACC-316 ($350k, High) was unreachable. No test covered the picker; the bug was caught in review by selecting Kestrel Mobility.
 
 2. **Backtest off-by-one.** The agent started the backtest at `week[10]` = 2026-03-16, missing the first scoreable week at `week[9]` = 2026-03-09. This undercounted lead time: ACC-301, 323, and 345 should be flagged at 2026-03-09 (5 weeks before renewal), not 2026-03-16 (4 weeks). The pass rate went from 7/8 to 8/8 with the correct start week.
 
@@ -88,7 +88,9 @@ This is the real value of the assignment — showing where the agent produced pl
 
 4. **Dormant sorted above High.** The agent put "Dormant (verify status)" first in the sort order, so the 8 probably-already-lost accounts filled the top of the page. High accounts — savable, renewing soon — started at row 9. Fixed: High → Watch → Dormant → Healthy.
 
-5. **Cohort self-count.** Earlier, the agent included the account itself in its `cohort_size`. The spec says cohort counts *other* accounts. Fixed early; details in AGENT_LOG.md.
+5. **Test duplicated function instead of importing it.** The test file had its own `build_account_options()` copy that didn't match the app's `build_options()` — the app version skipped blank-names but the test copy did not. When the function was moved to `ui_helpers.py` and both imported it, the tests could actually catch regressions.
+
+6. **Cohort self-count.** Earlier, the agent included the account itself in its `cohort_size`. The spec says cohort counts *other* accounts. Fixed early; details in AGENT_LOG.md.
 
 Full details in [AGENT_LOG.md](AGENT_LOG.md).
 
@@ -96,13 +98,11 @@ Full details in [AGENT_LOG.md](AGENT_LOG.md).
 
 If a CSM came back and said "this is useful, but…"
 
-**"I don't want another tool to check."** → Weekly Slack DM per CSM with their top 3 at-risk accounts, one sentence each. The tool already knows the list; this is a one-day delivery-layer build.
+**" I don't want another tool to check."** → Weekly Slack DM per CSM with their top 3 at-risk accounts, one sentence each. The tool already knows the list; this is a one-day delivery-layer build.
 
-**"What do I actually do about these?"** → Add the last contact date from CRM and the CSM's notes field. "High usage drop + no contact in 30 days" is a stronger signal than either alone.
+**" What do I actually do about these?"** → Add the last contact date from CRM and the CSM's notes field. "High usage drop + no contact in 30 days" is a stronger signal than either alone.
 
 **"Some of these aren't real."** → Add a "snooze" button that lets CSMs dismiss an account for 30 days with a reason. Track which gets dismissed most often — that's the signal the threshold needs tuning.
-
-**"Give me the health scores for my QBR deck."** → Add a PDF export of all accounts with usage trend sparklines. One click, ready for the slide deck.
 
 ---
 
@@ -112,9 +112,10 @@ If a CSM came back and said "this is useful, but…"
 ├── app.py               # Streamlit: as-of slider, CSM/tier filters, risk table, chart
 ├── score.py             # Scoring logic — pure functions, tunable constants
 ├── backtest.py          # Replays score() week by week, validates lead time
+├── ui_helpers.py        # Shared UI functions (build_options)
 ├── tests/
 │   ├── test_score.py    # 11 tests — expected tiers for specific accounts
-│   └── test_app_helpers.py  # 3 tests — picker, dedup, order
+│   └── test_app_helpers.py  # 4 tests — picker, dedup, order, blank-names
 ├── data/                # p2_customers, p2_usage_weekly, p2_support_tickets (synthetic)
 ├── AGENT_LOG.md         # Every agent suggestion rejected or corrected
 ├── Procfile             # Railway deployment: streamlit run
