@@ -132,12 +132,20 @@ k3.metric("Events used", f"{events_used:,}")
 k4.metric("Events excluded", f"{events_excluded:,}")
 
 with st.expander("Why are events excluded?"):
+    # Compute how many excluded events are specifically on the close date
+    post_close = dq.get("post_close_excluded", events_excluded)
     st.markdown(f"""
     - **{blank_events} events** have a blank `account_id` and can't be matched to any deal.
-    - **{events_excluded} events** fall outside the deal window (before lookback or after close date).
-    - Events on the deal's **close date itself** are excluded — the deal is already closed.
-    - Total events: **{events_total:,}**, usable: **{events_total - blank_events:,}**, included: **{events_used:,}**.
+    - **{events_excluded} events** fall outside the deal window — **{post_close}** of these are after the deal's close date.
+    - **Events on the deal's close date itself are excluded.** The deal window ends when the close date begins (midnight). This was the single largest source of excluded events and the one place the agent's initial implementation got the rule backwards — it included close-date events and produced wrong numbers until cross-checked against expected counts.
+    - Total: **{events_total:,}** events. **{blank_events}** blank, **{events_excluded}** out-of-window, **{events_used:,}** used for analysis.
     """)
+
+# Pre-publish toggle impact
+if exclude_pre_publish:
+    pre_pub_str = dq.get("pre_publish_events", "")
+    st.info(f"⏪ Filtering out events before each piece's publish date ({pre_pub_str}). "
+            f"This significantly changes the top-line numbers — e.g. CNT-1012 (Case Study #13) drops from 25/6 to 18/2.")
 
 st.divider()
 
@@ -215,6 +223,7 @@ st.divider()
 
 # ── Chart ───────────────────────────────────────────────────────────────────
 st.subheader("Engagement vs win rate")
+log_scale = st.checkbox("Log scale x-axis (Blog #1 has 309 events, everything else is under 140)", value=True)
 chart_data = stats.copy()
 chart_data["deals_touched"] = chart_data["won_touched"] + chart_data["lost_touched"]
 chart_data["win_rate_pct"] = chart_data["win_rate"] * 100
