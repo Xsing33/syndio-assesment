@@ -72,4 +72,4 @@
 **What the agent did:** `tests/test_app_helpers.py` defined its own `build_account_options()` while `app.py` had an inline `build_options()`. They had already diverged — the app version skipped blank-names (Insufficient data accounts) but the test copy did not.
 **Why it was wrong:** The test couldn't catch a regression in `build_options` because it tested a different function. The test's "72 unique options" assertion passed because it never excluded blank-names.
 **How it was caught:** Second-pass review in a separate Claude session, then spec'd as fixes. Asked to move the function to a shared module.
-**Fix:** Extracted `build_options()` into `ui_helpers.py`; both `app.py` and `tests/test_app_helpers.py` import it. Added a `test_skips_blank_names` test. Commit [pending].
+**Fix:** Extracted `build_options()` into `ui_helpers.py`; both `app.py` and `tests/test_app_helpers.py` import it. Added a `test_skips_blank_names` test. Commit 6a09337.
