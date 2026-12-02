@@ -13,7 +13,7 @@ def load():
     return load_data("data")
 
 customers, usage, tickets = load()
-weeks = sorted(usage["week_start"].dt.date().unique())
+weeks = sorted(usage["week_start"].dt.date.unique())
 
 # ── Sidebar ─────────────────────────────────────────────────────────────────
 with st.sidebar:
