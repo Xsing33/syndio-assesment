@@ -6,6 +6,8 @@ A Streamlit app that ranks accounts by churn risk using usage data, gives a plai
 
 [Live app](https://renewal-risk-radar-production.up.railway.app)
 
+**Why this problem.** I chose the Customer Success problem because it had the clearest measurable cost: $845k in confirmed churn and $980k in at-risk ARR the tool surfaced. The marketing problem showed correlation between content and deals but no direct revenue loss. The sales forecasting problem didn't have enough data to estimate what arguing about the same six deals actually costs.
+
 ---
 
 ## Who has this problem
