@@ -1,4 +1,10 @@
-# Content in Deals
+# GTM Builder — Take-Home Submission
+
+Two problems, two apps. Both built with agents (Hermes), both validated against expected numbers before trusting the output.
+
+---
+
+## Problem 1: Content in Deals
 
 **"I have no idea which of our content actually shows up in deals that close."** — Marketing Lead
 
@@ -71,18 +77,60 @@ If the marketing lead came back and said "this is useful, but..."
 
 4. **Stat threshold tuning.** Bonferroni is conservative by design — only 3 pieces pass. An FDR (Benjamini-Hochberg) alternative or a Bayesian approach could surface more candidates. But this is a product decision, not a statistical one: how many false positives is the team willing to tolerate?
 
-## Structure
+## Repo structure
 
 ```
-├── app.py                     # Streamlit UI only — no business logic
-├── attribution.py             # Pure functions: load, clean, join, stats, quality
-├── tests/test_attribution.py  # 31 tests, every expected number from the spec
-├── data/                      # Bundled CSVs (synthetic)
-├── BUILD_LOG.md               # Agent decisions, failures, and fixes
-├── Procfile                   # Railway deploy
-└── requirements.txt           # Pinned: streamlit, pandas, scipy, pytest, plotly
+content-in-deals/               # Problem 1: Marketing content attribution
+├── app.py                      # Streamlit UI
+├── attribution.py              # Pure functions: load, clean, join, stats
+├── tests/test_attribution.py   # 31 tests
+├── data/                       # Bundled CSVs
+├── BUILD_LOG.md                # Agent decisions and fixes
+├── Procfile                    # Railway deploy
+└── requirements.txt
+
+renewal-risk-radar/             # Problem 2: CS renewal risk (in progress)
+├── app.py                      # Streamlit UI with as-of slider
+├── score.py                    # Scoring logic, pure functions
+├── backtest.py                 # Replays score() week by week
+├── tests/test_score.py         # Expected tiers per account
+├── data/                       # p2_customers, p2_usage_weekly, p2_support_tickets
+└── AGENT_LOG.md                # Every agent suggestion rejected or corrected
 ```
 
 ---
 
 *Correlation, not causation. Based on account-level engagement; no contact roles on deals.*
+
+---
+
+## Problem 2: Renewal Risk Radar
+
+**"I find out about renewal risk from the customer, not from our data."** — Customer Success Manager
+
+**Who has the problem.** Four CSMs, each managing 16–23 accounts. They learn an account is at risk when the customer tells them, usually close to renewal, when there's no time left to change anything.
+
+**What it costs.** In 10 months, 8 accounts churned: **$845k ARR, 8.1% of the book.** Every one showed the same pattern in usage data before leaving — active users fell 75–85%, visible **4–9 weeks before the renewal date**. The warning was in the data and nobody saw it. As of the last data week, another **$1.8M of "active" ARR** shows the same pattern: $820k is probably savable (renews in November), and **$760k is likely already lost** — usage collapsed months ago but the CRM still lists these accounts as active. That inflates the ARR number leadership sees.
+
+**Hypothesis.** A sustained drop in active users (≥30% vs. the account's own 8-week baseline), lasting multiple weeks, plus open data-export tickets, predicts churn early enough for a CSM to act. Support ticket volume does *not* predict churn — the accounts with the most tickets are the healthiest.
+
+**Smallest useful thing.** A weekly risk list per CSM, ranked by ARR at risk and renewal timing. Each flagged account gets a plain-English reason ("active users down 52% vs baseline since 9/21, open data-export ticket, renews 11/11"). An as-of slider replays history so a CSM can verify the tool would have caught past churn. Three tiers: **High** (act now), **Watch** (possible seasonality — verify), **Dormant** (CRM says active, data says gone — verify status).
+
+**Deliberately not building:**
+- A trained model. 8 churn examples is too few for anything but rules.
+- A blended health score. A single number hides *why* an account is flagged — CSMs need the why to act.
+- Alerts, Slack, CRM writeback. First prove the list is right.
+- Fixing the CRM. The tool *surfaces* stale statuses. Cleaning them up is a process change.
+
+### Where the agent was wrong
+
+*(To be filled in after building.)*
+
+### Week two
+
+If a CSM came back and said "this is useful, but..."
+
+1. **Email/push alerts.** The tool already knows which accounts are High and when they renew. A weekly email per CSM with their top 3 at-risk accounts is a one-day build.
+2. **Account drill-down with ticket history.** The usage chart is there, but CSMs also want to see ticket trends alongside usage — a data-export ticket opened the same week usage dropped is a stronger signal than either alone.
+3. **Baseline sensitivity controls.** The 30% threshold and 8-week baseline are defaults from the data. Let a CSM tune them per account. Some accounts have seasonal usage and need a higher threshold.
+4. **CRM status sync.** The Dormant tier surfaces accounts where the CRM and data disagree. A writeback that updates `status: churned` for confirmed zombies would close the loop.
