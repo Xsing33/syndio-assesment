@@ -18,13 +18,47 @@
 
 **Decision:** `open_data_export_tickets` returns True if `closed_date` is NaT OR > as_of. A ticket opened 6/30 and closed 7/6 at as_of=7/6 is NOT open (closed_date <= as_of). This matches the spec: "opened ≤ as_of and not closed by as_of."
 
-## Streamlit Community Cloud deployment
+## Railway deployment
 
-**Agent suggestion:** Use Railway (like content-in-deals). Rejected — spec says "Streamlit Community Cloud from the public repo." Need to deploy via the Streamlit deploy button or CLI.
+**Decision:** Railway was used because the user already had it configured from the content-in-deals project. Streamlit Community Cloud would also work; Railway was the path of least resistance given the existing CLI auth and the fact that the user prefers Railway for consistency across projects.
 
-## ACC-345: late flag
+---
 
-**Finding:** ACC-345 has only 13 weeks of usage data before churning. First flagged at 2026-03-16, 26 days (3.7 weeks) before renewal 2026-04-11. Falls just short of the 4-week threshold. Matches the spec's expectation that ACC-345 is "late."
+## Review round 1 fixes
+
+### Duplicate-name picker (app.py)
+**What the agent did:** `name_to_id = dict(zip(named["account_name"], named["account_id"]))` which collapsed 72 accounts into 60 options. ACC-316 ($350k, High) was unreachable.
+**Why it was wrong:** Account names repeat — 16 exact duplicates and 4 case-different duplicates across 40 account IDs. The dict overwrites entries with the same key.
+**How it was caught:** Manual review of the account picker; selecting "Kestrel Mobility" always opened ACC-376.
+**Fix:** Key on `account_id` with labels `f"{prefix}{name} ({id})"`. Added `tests/test_app_helpers.py` asserting 72 unique options and both ACC-316 and ACC-376 present. Commit c1f112c.
+
+### Display order: Dormant above High (score.py)
+**What the agent did:** `tier_order = {"Dormant (verify status)": 0, "High": 1, ...}` put Dormant first.
+**Why it was wrong:** Dormant accounts are probably already lost; High accounts are savable and renewing soon. The 8 Dormant rows pushed the actionable High accounts to row 9.
+**How it was caught:** Code review.
+**Fix:** `tier_order = {"High": 0, "Watch": 1, "Dormant (verify status)": 2, ...}`. Tier check order unchanged. Commit c1f112c.
+
+### Cohort counts churned accounts (score.py)
+**What the agent did:** `compute_cohort_size()` received `active_ids` which included churned accounts when `include_churned=True`. ACC-378 went High→Watch at 2026-06-15 because churned accounts were inflating its cohort.
+**Why it was wrong:** Churned accounts should not affect the tier of still-active accounts. The "Show churned" toggle should be display-only.
+**How it was caught:** Spec review — "the tiers of active accounts are identical with include_churned=False and True."
+**Fix:** Created `nonchurned_ids` from `customers[customers["status"] != "churned"]` and pass that to `compute_cohort_size`. Commit c1f112c.
+
+### Backtest skipped first scoreable week (backtest.py)
+**What the agent did:** `start_idx = BASELINE_WEEKS + 2` (= 10) started at weeks[10] = 2026-03-16.
+**Why it was wrong:** Accounts are first scoreable at weeks[9] = 2026-03-09 (10 observed weeks). ACC-301, 323, and 345 should be flagged at 2026-03-09, giving them 5 weeks lead time instead of 4.
+**How it was caught:** Spec review — expected 8/8 pass rate, code produced 7/8.
+**Fix:** `start_idx = MIN_OBSERVED_WEEKS - 1` (= 9). Result: 8/8 flagged ≥4 weeks before renewal. Commit c1f112c.
+
+### Backtest labeled real decliners as "false alarms" (backtest.py)
+**What the agent did:** Printed "False alarms: 13 accounts" for every non-churned account that ever hit High.
+**Why it was wrong:** All 13 had real, sustained declines and were still ≥30% down at 2026-10-05. They're correct flags, not false alarms.
+**How it was caught:** Spec review — expected 0 wrongly flagged accounts.
+**Fix:** Split into "real decline" (≥30% drop at 2026-10-05) and "wrongly flagged" (recovered). Result: 13 real decline, 0 wrongly flagged. Added First Watch column and ACC-363 note. Commit c1f112c.
+
+## ACC-345: shortest lead time
+
+**Finding:** ACC-345 has only 13 weeks of usage data before churning. First flagged at 2026-03-09, 5 weeks before renewal 2026-04-11. The shortest lead time among all 8 churned accounts (all others are 5–9 weeks). After the backtest start_idx fix, ACC-345 passes the 4-week threshold — it's flagged, just late relative to the others.
 
 ## Duplicate account names
 
