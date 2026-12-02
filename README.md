@@ -4,6 +4,8 @@
 
 A Streamlit app that ranks accounts by churn risk using usage data, gives a plain-English reason per account, and replays history to prove the signals were there.
 
+[Live app](https://renewal-risk-radar-production.up.railway.app)
+
 ---
 
 ## Who has this problem
