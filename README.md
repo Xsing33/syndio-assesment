@@ -40,15 +40,6 @@ Three tiers:
 - Alerts, Slack, CRM writeback. First prove the list is right.
 - Fixing the CRM. The tool *surfaces* stale statuses. Cleaning them up is a process change.
 
-## What I cut
-
-During the build, several things were built then removed to keep the tool simple:
-- **Tabs.** Original had three tabs (Risk List, Backtest, Data Notes). The Backtest tab required reading a CSV the user had to generate separately. Now the backtest runs standalone (`python backtest.py`) and the risk list is the single page.
-- **In-app backtest view.** Removed when it required the user to run Python first. The backtest is a developer tool; CSMs just need the risk list.
-- **Ticket table in account detail.** Removed to keep the chart the primary focus. The reason string already mentions open data-export and P1/P2 tickets.
-- **Reports-run line in chart.** Kept the chart to one metric (active users). Drop in reports is still in the reason text.
-- **Account manager selector.** Built then replaced with a simpler CSM multiselect filter that doesn't require picking a "view."
-
 ## How to run
 
 ```bash
