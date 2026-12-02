@@ -14,15 +14,16 @@ def load():
 
 customers, usage, tickets = load()
 weeks = sorted(usage["week_start"].dt.date.unique())
+week_labels = {i: w.strftime("%b %d, %Y") for i, w in enumerate(weeks)}
 
 # ── Sidebar ─────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.header("As-of week")
-    as_of_idx = st.slider(
+    as_of_idx = st.select_slider(
         "Slide to replay history",
-        min_value=0, max_value=len(weeks) - 1,
+        options=list(range(len(weeks))),
         value=len(weeks) - 1,
-        format_func=lambda i: weeks[i].strftime("%b %d, %Y"),
+        format_func=lambda i: week_labels[i],
     )
     as_of = weeks[as_of_idx]
     show_churned = st.toggle("Show churned accounts")
@@ -45,37 +46,29 @@ c4.metric("Watch accounts", watch_n)
 # ── Risk table ──────────────────────────────────────────────────────────────
 st.subheader("Risk list")
 
-def color_tier(val):
-    colors = {
-        "High": "background-color: #ffcccc",
-        "Watch": "background-color: #fff3cd",
-        "Dormant (verify status)": "background-color: #e0e0e0",
-    }
-    return colors.get(val, "")
-
-display = result[["account_name", "tier", "csm", "arr_usd", "days_to_renewal", "drop_pct", "reason"]].copy()
+display = result[["account_name", "account_id", "tier", "csm", "arr_usd", "days_to_renewal", "drop_pct", "reason"]].copy()
 display["drop_pct"] = (display["drop_pct"] * 100).round(0).astype(int).astype(str) + "%"
 display["arr_usd"] = display["arr_usd"].apply(lambda x: f"${x:,}")
-display.columns = ["Account", "Tier", "CSM", "ARR", "Renews (d)", "Drop", "Reason"]
+display.columns = ["Account", "ID", "Tier", "CSM", "ARR", "Renews (d)", "Drop", "Reason"]
 
-styled = display.style.applymap(color_tier, subset=["Tier"])
-st.dataframe(styled, hide_index=True, use_container_width=True, height=500,
+st.dataframe(display, hide_index=True, use_container_width=True, height=500,
              column_config={"Reason": st.column_config.TextColumn(width="large")})
 
 # ── Account detail ──────────────────────────────────────────────────────────
 st.subheader("Account detail")
-names = result["account_name"].tolist()
-if names:
-    selected = st.selectbox("Select an account to see usage chart", names)
-    row = result[result["account_name"] == selected].iloc[0]
-    aid = row["account_id"]
+named = result[result["account_name"] != ""]
+name_to_id = dict(zip(named["account_name"], named["account_id"]))
+if name_to_id:
+    selected = st.selectbox("Select an account to see usage chart", list(name_to_id.keys()))
+    aid = name_to_id[selected]
+    row = result[result["account_id"] == aid].iloc[0]
 
     acct_usage = usage[usage["account_id"] == aid].copy()
     acct_usage["active_users"] = acct_usage["active_users"].astype(int)
     acct_usage["week_start"] = pd.to_datetime(acct_usage["week_start"])
     acct_usage = acct_usage[acct_usage["week_start"].dt.date <= as_of].sort_values("week_start")
 
-    baseline_val = row.get("baseline_au", 0)
+    baseline_val = float(row.get("baseline_au", 0))
     onset = row.get("onset_week")
 
     line_au = alt.Chart(acct_usage).mark_line(point=True, color="#1f77b4").encode(
@@ -91,7 +84,7 @@ if names:
     ).encode(x="x")
 
     chart = alt.layer(line_au, bl, al)
-    if onset is not None and hasattr(onset, "timestamp"):
+    if onset is not None and pd.notna(onset):
         onset_ts = pd.Timestamp(onset)
         onset_data = acct_usage[acct_usage["week_start"] == onset_ts]
         if len(onset_data) > 0:
