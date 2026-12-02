@@ -228,6 +228,8 @@ def score(
     # First pass: compute baseline and onset for all accounts
     account_data = {}
     active_ids = set(eligible["account_id"])
+    # Cohort computation must exclude churned accounts, even when include_churned=True
+    nonchurned_ids = set(customers[customers["status"] != "churned"]["account_id"])
 
     for _, row in eligible.iterrows():
         aid = row["account_id"]
@@ -294,7 +296,7 @@ def score(
         if d.get("tier") == "Insufficient data":
             continue
         onset = d.get("onset_week")
-        d["cohort_size"] = compute_cohort_size(all_onsets, aid, onset, active_ids)
+        d["cohort_size"] = compute_cohort_size(all_onsets, aid, onset, nonchurned_ids)
 
     # Assign tiers
     for aid, d in account_data.items():
@@ -397,9 +399,9 @@ def score(
 
     # Sort: Insufficient data always at end, then by tier priority
     tier_order = {
-        "Dormant (verify status)": 0,
-        "High": 1,
-        "Watch": 2,
+        "High": 0,
+        "Watch": 1,
+        "Dormant (verify status)": 2,
         "Healthy": 3,
         "Insufficient data": 4,
     }

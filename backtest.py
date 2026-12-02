@@ -1,7 +1,7 @@
 """Replay score() week by week to validate lead time, false alarms, workload."""
 import pandas as pd
 from datetime import date, timedelta
-from score import load_data, score, BASELINE_WEEKS
+from score import load_data, score, MIN_OBSERVED_WEEKS, DROP_THRESHOLD
 
 
 def get_weeks(usage: pd.DataFrame) -> list:
@@ -15,8 +15,8 @@ def run_backtest(data_dir: str = "data"):
     customers, usage, tickets = load_data(data_dir)
     weeks = get_weeks(usage)
 
-    # Start from week 10 (BASELINE_WEEKS + 2 weeks for rolling)
-    start_idx = BASELINE_WEEKS + 2  # need 10+ weeks of data
+    # First scoreable week: need MIN_OBSERVED_WEEKS of data
+    start_idx = MIN_OBSERVED_WEEKS - 1  # weeks[9] = 2026-03-09, has 10 observed weeks
     if start_idx >= len(weeks):
         start_idx = len(weeks) - 1
 
@@ -42,8 +42,8 @@ def run_backtest(data_dir: str = "data"):
     churned_customers = customers[customers["status"] == "churned"].set_index("account_id")
 
     print("## Lead time (churned accounts)")
-    print("| Account | First Watch/High | First High | Weeks before renewal | Weeks before last usage |")
-    print("|---------|-----------------|------------|---------------------|------------------------|")
+    print("| Account | First Watch/High | First Watch | First High | Weeks before renewal | Weeks before last usage | Note |")
+    print("|---------|-----------------|-------------|------------|---------------------|------------------------|------|")
 
     lead_times = []
     for aid in sorted(churned_ids):
@@ -53,6 +53,7 @@ def run_backtest(data_dir: str = "data"):
 
         flagged = acct_rows[acct_rows["tier"].isin(["Watch", "High"])]
         first_watchhigh = flagged["as_of"].min() if len(flagged) > 0 else None
+        first_watch = flagged[flagged["tier"] == "Watch"]["as_of"].min() if len(flagged[flagged["tier"] == "Watch"]) > 0 else None
         first_high = flagged[flagged["tier"] == "High"]["as_of"].min() if len(flagged[flagged["tier"] == "High"]) > 0 else None
 
         cust = churned_customers.loc[aid]
@@ -71,11 +72,18 @@ def run_backtest(data_dir: str = "data"):
                 wks_last = (last_usage - first_watchhigh).days / 7
 
         fwh_str = str(first_watchhigh) if first_watchhigh else "Never"
+        fw_str = str(first_watch) if first_watch else "-"
         fh_str = str(first_high) if first_high else "-"
         wb_str = f"{wks_before:.0f}" if wks_before is not None else "-"
         wl_str = f"{wks_last:.0f}" if wks_last is not None else "-"
 
-        print(f"| {aid} | {fwh_str} | {fh_str} | {wb_str} | {wl_str} |")
+        # Note for ACC-363: first High is from usage-stopped rule, after last usage
+        note = ""
+        if aid == "ACC-363" and first_high and last_usage:
+            if pd.to_datetime(first_high).date() > last_usage:
+                note = "First High from usage-stopped rule, after last usage; meaningful catch is first Watch"
+
+        print(f"| {aid} | {fwh_str} | {fw_str} | {fh_str} | {wb_str} | {wl_str} | {note} |")
 
         if first_watchhigh and wks_before:
             lead_times.append({"id": aid, "weeks_before_renewal": wks_before, "first_high": fh_str})
@@ -84,13 +92,45 @@ def run_backtest(data_dir: str = "data"):
     good = [lt for lt in lead_times if lt["weeks_before_renewal"] >= 4]
     print(f"\n**Pass:** {len(good)}/{len(lead_times)} flagged >= 4 weeks before renewal")
 
-    # ── False alarms ──────────────────────────────────────────────────────────
+    # ── Flag accuracy: non-churned accounts that reached High ──────────────────
     non_churned = combined[~combined["account_id"].isin(churned_ids)]
-    false_high = non_churned[non_churned["tier"] == "High"]
+    # Get the latest score per non-churned account (as_of = 2026-10-05)
+    latest_as_of = combined["as_of"].max()
+    latest_scores = combined[combined["as_of"] == latest_as_of]
+    latest_scores = latest_scores[latest_scores["account_id"].isin(non_churned["account_id"])]
+
+    ever_high_ids = non_churned[non_churned["tier"] == "High"]["account_id"].unique()
+    still_dropping = set()
+    recovered = set()
+    recovered_details = []
+
+    for aid in ever_high_ids:
+        latest = latest_scores[latest_scores["account_id"] == aid]
+        if len(latest) == 0:
+            continue
+        drop = latest.iloc[0]["drop_pct"]
+        if drop >= DROP_THRESHOLD:
+            still_dropping.add(aid)
+        else:
+            recovered.add(aid)
+            acct = non_churned[non_churned["account_id"] == aid]
+            high_weeks = acct[acct["tier"] == "High"]
+            recovered_details.append({
+                "account_id": aid,
+                "drop_pct_now": drop,
+                "high_weeks": len(high_weeks),
+                "high_weeks_list": sorted(high_weeks["as_of"].astype(str).unique()),
+            })
+
+    print(f"\n**Flagged High, didn't churn, real decline (≥30% drop at {latest_as_of}):** {len(still_dropping)} accounts")
+    print(f"**Wrongly flagged High (recovered, <30% drop):** {len(recovered)} accounts")
+    if recovered_details:
+        for rd in recovered_details:
+            print(f"  - {rd['account_id']}: drop now {rd['drop_pct']:.1%}, High for {rd['high_weeks']} weeks ({', '.join(rd['high_weeks_list'][:5])})")
+
     summer_ids = {"ACC-325", "ACC-346", "ACC-360"}
-    summer_false = false_high[false_high["account_id"].isin(summer_ids)]
-    print(f"\n**False alarms (non-churned, ever High):** {false_high['account_id'].nunique()} accounts")
-    print(f"Summer dip accounts reaching High: {summer_false['account_id'].nunique()} (expected 0)")
+    summer_false = non_churned[(non_churned["tier"] == "High") & (non_churned["account_id"].isin(summer_ids))]
+    print(f"\nSummer dip accounts reaching High: {summer_false['account_id'].nunique()} (expected 0)")
 
     # ── Workload ──────────────────────────────────────────────────────────────
     high_only = combined[combined["tier"] == "High"]
